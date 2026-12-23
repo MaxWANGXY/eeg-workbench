@@ -35,10 +35,9 @@ input[type=number]{width:84px}#path{flex:1;min-width:120px}#bench{width:100%}
 .info{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
 .badge{color:#ffd98a}
 summary{cursor:pointer;color:var(--link);font-size:13px}
-.drop{display:block;border:1.5px dashed #37598a;border-radius:9px;padding:14px 10px;margin-top:8px;text-align:center;cursor:pointer;color:var(--muted);font-size:13px}
-.drop b{color:var(--ink);font-size:14px}
-.drop:hover,.drop:focus-within,body.over .drop{border-color:var(--link);background:var(--raised)}
-.drop input{position:absolute;opacity:0;width:1px;height:1px}
+.open{border:1px solid var(--line);border-radius:7px;padding:3px 11px;background:var(--raised);cursor:pointer;font-size:13px}
+.open:hover,.open:focus-within,body.over .open{border-color:var(--link)}.open input{position:absolute;opacity:0;width:1px;height:1px}
+#loader{position:relative}#loader>div{position:absolute;left:-84px;top:28px;z-index:3;width:300px;display:grid;gap:10px;padding:12px;background:var(--raised);border:1px solid #37598a;border-radius:10px;box-shadow:0 8px 30px #000a}
 .headbox{position:relative;aspect-ratio:1/1;border:1px solid var(--line);border-radius:10px;background:var(--bg);overflow:hidden}
 #field{position:absolute;inset:0;width:100%;height:100%}
 #scale{display:flex;align-items:center;gap:7px;height:20px;margin-top:6px;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
@@ -49,7 +48,7 @@ summary{cursor:pointer;color:var(--link);font-size:13px}
 #map g.on .dot{fill:var(--on)}#map g.off .dot{fill:none}
 #map .cross{stroke:var(--bad);stroke-width:.026;stroke-linecap:round}
 #map text{fill:#7088a8;text-anchor:middle;pointer-events:none}#map g.on text{fill:var(--ink)}
-#map.live text,#map.live g.on text{fill:#14202e}#map.live .dot,#map.live g.on .dot{fill:#14202e;stroke:#93a8c4;stroke-width:.006}
+#map.live g.e{visibility:hidden}
 #map .hit{fill:transparent}#map g.e:hover .hit,#map g.e:focus-visible .hit{fill:rgba(108,178,255,.22)}
 #map .box{fill:rgba(103,199,255,.16);stroke:#67c7ff;stroke-width:.01}
 .presets{display:flex;flex-wrap:wrap;gap:5px}#cut{margin-left:auto}#cut[aria-pressed=true]{background:#6d2622;border-color:var(--bad)}
@@ -63,7 +62,6 @@ canvas{display:block;width:100%}
 #hair{position:absolute;top:6px;width:1px;background:#fff;opacity:.75;pointer-events:none}
 .wavebox{position:relative;overflow:auto;border:1px solid var(--line);border-radius:10px;min-height:0;padding:6px 8px}
 #more{position:relative}#more>div{display:grid;gap:10px;position:absolute;right:0;bottom:30px;z-index:3;width:max-content;max-width:86vw;padding:12px 14px;background:var(--raised);border:1px solid #37598a;border-radius:10px;box-shadow:0 8px 30px #000a}
-.empty{grid-row:1/-1;display:grid;place-content:center;text-align:center;gap:6px;color:var(--muted)}.empty b{color:var(--ink);font-size:18px;font-weight:600}
 .msg{display:none;padding:8px 12px;border-radius:8px;font-size:13.5px;background:#4a1a18;color:#ffd9d5}
 .msg.show{display:flex;gap:10px;align-items:center;justify-content:space-between}.msg.note{background:#43340d;color:#ffe9b8}
 #sheet{width:min(900px,100vw);max-width:none;height:100vh;height:100dvh;max-height:none;margin:0 0 0 auto;padding:0;border:0;border-left:1px solid var(--line);background:var(--panel);color:var(--ink)}
@@ -84,11 +82,10 @@ header{flex-wrap:wrap;gap:4px 14px}#status{margin:0;text-align:left}.stage{grid-
 <main>
 <aside class="side"><div class="scroll">
   <section><p class="info" id="info"></p>
-    <details id="loader" open><summary id="loadword">载入静息态脑电</summary>
-    <label class="drop" id="drop"><input type="file" id="file" multiple>
-      <b>点击选择，或把文件拖进来</b><br>.edf .bdf .fif .set(+.fdt) .vhdr(+.eeg+.vmrk)，.mff 请打包为 .zip</label>
-    <form class="row gap" id="pathform"><input id="path" placeholder="或输入本机路径" title="例如 D:\eeg\rest.edf，也可以是 .mff 目录" aria-label="本机路径"><button>打开</button></form>
-    <div class="gap"><select id="bench" aria-label="内置算法验证基准"><option value="">内置算法验证基准（非真实患者数据）…</option></select></div></details>
+    <div class="row gap"><label class="open" title="支持 .edf .bdf .fif .set(+.fdt) .vhdr(+.eeg+.vmrk)；.mff 请打包为 .zip。也可以把文件拖进窗口"><input type="file" id="file" multiple>打开文件</label>
+    <details id="loader"><summary>其他来源</summary><div>
+      <form class="row" id="pathform"><input id="path" placeholder="本机路径" title="例如 D:\eeg\rest.edf，也可以是 .mff 目录" aria-label="本机路径"><button>打开</button></form>
+      <select id="bench" aria-label="内置算法验证基准"><option value="">内置算法验证基准（非真实患者数据）…</option></select></div></details></div>
   </section>
   <section id="leads" hidden>
     <div class="headbox" id="headbox"><canvas id="field" aria-hidden="true"></canvas>
@@ -102,7 +99,6 @@ header{flex-wrap:wrap;gap:4px 14px}#status{margin:0;text-align:left}.stage{grid-
 <div class="go"><button class="primary" id="go" disabled>一键出报告</button></div>
 </aside>
 <section class="stage blank" id="stage">
-  <div class="empty" id="empty"><b>把静息态脑电文件拖到这里</b><span>载入后点“一键出报告”。</span></div>
   <div id="top" hidden><canvas id="timeline" aria-label="全程时间条，蓝框是出报告用的一段，可拖动" title="蓝框是出报告用的一段，可拖动"></canvas></div>
   <div id="notice"><div class="msg" id="msg" role="alert"><span></span><button hidden>找回上次编辑</button></div></div>
   <div class="wavebox" id="wavebox" hidden><canvas id="wave" aria-label="多导联波形。鼠标移到某一时刻，左侧显示该时刻的脑电地形图"></canvas><i id="hair" hidden></i></div>
@@ -155,15 +151,15 @@ async function load(url,body){
   try{const data=await(await call(url,body)).json();if(mine!==ticket)return;
     // A new recording is a new patient: nothing typed for the last one may carry over.
     $("frame").srcdoc="";fresh=false;meta={};draft=null;lostNotes=null;if(base)base.confirmed=false;excluded=null;shown=null;setMode("view");$("notch").value="50";
-    $("loader").open=false;$("loadword").textContent="换一份记录";
+    $("loader").open=false;
     accept(data);say(data.error||"");busy(false)}
   catch(e){if(mine===ticket){if(state)excluded=state.channels.filter(c=>c.excluded).map(c=>c.index);
     say(e.message+(state?" 仍显示上一份记录。":""));busy(false);if(state)paint()}}}
 function accept(data){state=data;
   const a=data.analysis;
   excluded=data.channels.filter(c=>c.excluded).map(c=>c.index);
-  $("stage").classList.remove("blank");$("empty").hidden=true;for(const id of["leads","top","wavebox","tools"])$(id).hidden=false;
-  $("info").replaceChildren(`${data.name} · ${clock(data.duration_s)}`);$("info").title=`${+data.sfreq.toFixed(2)} Hz · ${data.channels.length} 导`;
+  $("stage").classList.remove("blank");for(const id of["leads","top","wavebox","tools"])$(id).hidden=false;
+  $("info").replaceChildren(`${data.badge?"示例记录":data.name} · ${clock(data.duration_s)}`);$("info").title=`${+data.sfreq.toFixed(2)} Hz · ${data.channels.length} 导`;
   if(data.badge){const b=document.createElement("div");b.className="badge";b.textContent=data.badge;$("info").append(b)}
   if(a){$("start").value=+a.start_s.toFixed(2);$("dur").value=+a.duration_s.toFixed(2);view=a.start_s}
   chips();buildMap();timeline();loadWave()}
@@ -388,7 +384,8 @@ new ResizeObserver(()=>{if(state){timeline();drawWave()}}).observe($("stage"));
 setMode("view");
 fetch("/api/config").then(r=>r.json()).then(c=>{for(const b of c.benchmarks)$("bench").add(new Option(b.label,b.id));
   $("pathform").hidden=!c.local_paths;
-  if(c.initial_session)load("/api/analyze",{session_id:c.initial_session})});
+  // The page never opens empty: without a file it shows the example.
+  if(c.initial_session)load("/api/analyze",{session_id:c.initial_session});else load("/api/load-benchmark",{benchmark_id:"benchmark_d_alpha_with_artifact"})});
 </script>
 </body>
 </html>
