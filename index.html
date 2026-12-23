@@ -39,12 +39,17 @@ summary{cursor:pointer;color:var(--link);font-size:13px}
 .drop b{color:var(--ink);font-size:14px}
 .drop:hover,.drop:focus-within,body.over .drop{border-color:var(--link);background:var(--raised)}
 .drop input{position:absolute;opacity:0;width:1px;height:1px}
-#map{display:block;width:100%;aspect-ratio:1/1;margin-top:8px;border:1px solid var(--line);border-radius:10px;background:var(--bg);touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.headbox{position:relative;aspect-ratio:1/1;border:1px solid var(--line);border-radius:10px;background:var(--bg);overflow:hidden}
+#field{position:absolute;inset:0;width:100%;height:100%}
+#scale{display:flex;align-items:center;gap:7px;height:20px;margin-top:6px;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+#scale i{width:64px;height:8px;border-radius:4px;background:linear-gradient(90deg,#2166ac,#67a9cf,#f7f7f7,#ef8a62,#b2182b)}#scale b{font-weight:600;color:var(--ink);margin-right:auto}
+#map{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:pan-y;user-select:none;-webkit-user-select:none}
 #map .head{fill:none;stroke:#5d7da8;stroke-width:.014}
 #map g.e{cursor:pointer;outline:none}#map .dot{fill:#35527c}
 #map g.on .dot{fill:var(--on)}#map g.off .dot{fill:none}
 #map .cross{stroke:var(--bad);stroke-width:.026;stroke-linecap:round}
 #map text{fill:#7088a8;text-anchor:middle;pointer-events:none}#map g.on text{fill:var(--ink)}
+#map.live text,#map.live g.on text{fill:#14202e}#map.live .dot,#map.live g.on .dot{fill:#14202e;stroke:#93a8c4;stroke-width:.006}
 #map .hit{fill:transparent}#map g.e:hover .hit,#map g.e:focus-visible .hit{fill:rgba(108,178,255,.22)}
 #map .box{fill:rgba(103,199,255,.16);stroke:#67c7ff;stroke-width:.01}
 .presets{display:flex;flex-wrap:wrap;gap:5px}#cut{margin-left:auto}#cut[aria-pressed=true]{background:#6d2622;border-color:var(--bad)}
@@ -55,7 +60,8 @@ summary{cursor:pointer;color:var(--link);font-size:13px}
 .chip[aria-pressed=true]{background:#163c78;border-color:var(--link)}
 canvas{display:block;width:100%}
 #timeline{height:42px;touch-action:none;cursor:grab}#timeline:active{cursor:grabbing}
-.wavebox{overflow:auto;border:1px solid var(--line);border-radius:10px;min-height:0;padding:6px 8px}
+#hair{position:absolute;top:6px;width:1px;background:#fff;opacity:.75;pointer-events:none}
+.wavebox{position:relative;overflow:auto;border:1px solid var(--line);border-radius:10px;min-height:0;padding:6px 8px}
 #more{position:relative}#more>div{display:grid;gap:10px;position:absolute;right:0;bottom:30px;z-index:3;width:max-content;max-width:86vw;padding:12px 14px;background:var(--raised);border:1px solid #37598a;border-radius:10px;box-shadow:0 8px 30px #000a}
 .empty{grid-row:1/-1;display:grid;place-content:center;text-align:center;gap:6px;color:var(--muted)}.empty b{color:var(--ink);font-size:18px;font-weight:600}
 .msg{display:none;padding:8px 12px;border-radius:8px;font-size:13.5px;background:#4a1a18;color:#ffd9d5}
@@ -70,7 +76,7 @@ canvas{display:block;width:100%}
 [hidden]{display:none!important}
 body.busy{cursor:progress}
 @media(max-width:900px){body{height:auto}main{grid-template-columns:minmax(0,1fr)}.side{border:0}.go{position:sticky;bottom:0;background:var(--panel);z-index:2}
-header{flex-wrap:wrap;gap:4px 14px}#status{margin:0;text-align:left}.stage{grid-template-rows:auto auto 460px auto}.stage.blank{grid-template-rows:200px}#map{max-width:420px;margin-inline:auto}}
+header{flex-wrap:wrap;gap:4px 14px}#status{margin:0;text-align:left}.stage{grid-template-rows:auto auto 460px auto}.stage.blank{grid-template-rows:200px}.headbox{max-width:420px;margin-inline:auto}}
 </style>
 </head>
 <body>
@@ -85,7 +91,9 @@ header{flex-wrap:wrap;gap:4px 14px}#status{margin:0;text-align:left}.stage{grid-
     <div class="gap"><select id="bench" aria-label="内置算法验证基准"><option value="">内置算法验证基准（非真实患者数据）…</option></select></div></details>
   </section>
   <section id="leads" hidden>
-    <svg id="map" viewBox="-1.5 -1.5 3 3" role="group" aria-label="头皮电极图，上方为鼻侧。点电极选择要看的波形"></svg>
+    <div class="headbox" id="headbox"><canvas id="field" aria-hidden="true"></canvas>
+      <svg id="map" viewBox="-1.5 -1.5 3 3" role="group" aria-label="头皮电极图，上方为鼻侧。点电极选择要看的波形"></svg></div>
+    <p id="scale"></p>
     <div class="row gap"><div class="presets" id="presets"></div><button class="small" id="cut" aria-pressed="false">剔除坏导</button></div>
     <div id="unplaced" hidden><p class="info gap">没有坐标的导联</p><div class="list" id="list"></div></div>
     <div class="gap" id="cutrow" hidden><p class="info">点电极剔除或恢复，指标会重新计算。<br><span id="chaninfo"></span></p><div class="row gap"><button class="small" id="autochan">恢复自动判定</button><button class="small" id="allchan">全部启用</button></div></div>
@@ -97,7 +105,7 @@ header{flex-wrap:wrap;gap:4px 14px}#status{margin:0;text-align:left}.stage{grid-
   <div class="empty" id="empty"><b>把静息态脑电文件拖到这里</b><span>载入后点“一键出报告”。</span></div>
   <div id="top" hidden><canvas id="timeline" aria-label="全程时间条，蓝框是出报告用的一段，可拖动" title="蓝框是出报告用的一段，可拖动"></canvas></div>
   <div id="notice"><div class="msg" id="msg" role="alert"><span></span><button hidden>找回上次编辑</button></div></div>
-  <div class="wavebox" id="wavebox" hidden><canvas id="wave" aria-label="多导联波形"></canvas></div>
+  <div class="wavebox" id="wavebox" hidden><canvas id="wave" aria-label="多导联波形。鼠标移到某一时刻，左侧显示该时刻的脑电地形图"></canvas><i id="hair" hidden></i></div>
   <div class="row" id="tools" hidden><button id="prev" aria-label="向前 10 秒">◀ 10 s</button><button id="next" aria-label="向后 10 秒">10 s ▶</button>
     <span class="info" id="wavepos" style="flex:1"></span>
     <details id="more"><summary>更多设置</summary><div>
@@ -245,7 +253,7 @@ function buildMap(){const map=$("map"),spots=placed(),dense=spots.length>40,had=
     const k=r*.95;g.append(svg("path",{class:"cross",d:`M${-k} ${-k}L${k} ${k}M${k} ${-k}L${-k} ${k}`}),svg("title",{}));
     if(!dense)g.append(svg("text",{y:.14,"font-size":.085},c.label.replace(/\(.*/,"")));
     map.append(g)}
-  map.style.display=spots.length?"":"none";
+  $("headbox").hidden=$("scale").hidden=!spots.length;
   if(!spots.some(c=>c.index===focusIndex))focusIndex=spots.length?spots[0].index:null;
   $("presets").replaceChildren(...PRESETS.filter(([,f])=>f===null?state.channels.some(c=>c.site):spots.some(f)).map(([name,f])=>{const b=document.createElement("button");b.className="small";b.textContent=name;b.rule=f;
     b.onclick=()=>show(f&&(name==="全部"?state.channels:spots).filter(c=>f(c)&&!excluded.includes(c.index)).map(c=>c.index));return b}));
@@ -314,8 +322,8 @@ async function loadWave(){const mine=++waveTicket;
     if(mine===waveTicket){wave=w;view=w.start_s;visible=new Set(w.shown);paint();drawWave();timeline()}}catch(e){if(mine===waveTicket)say(e.message)}}
 function drawWave(){const canvas=$("wave"),room=$("wavebox").clientHeight-14;
   // Many leads scroll instead of being squeezed; a few are not blown up to fill the page.
-  canvas.style.height=Math.min(Math.max(room,wave?wave.data.length*19+22:0),wave?wave.data.length*96+22:room)+"px";const[g,w,h]=surface(canvas);if(!wave){$("wavepos").textContent="";return}
-  const left=78,rows=wave.data.length,rh=(h-22)/rows,sorted=wave.data.map(r=>Math.max(...r)-Math.min(...r)).sort((a,b)=>a-b);
+  canvas.style.height=Math.min(Math.max(room,wave?wave.data.length*19+22:0),wave?wave.data.length*96+22:room)+"px";const[g,w,h]=surface(canvas);if(!wave){$("wavepos").textContent="";drawField();return}
+  const left=WAVE_LEFT,rows=wave.data.length,rh=(h-22)/rows,sorted=wave.data.map(r=>Math.max(...r)-Math.min(...r)).sort((a,b)=>a-b);
   const auto=[25,50,100,200,400].find(v=>v>=.6*sorted[Math.floor(rows*.75)])||800,gain=+$("gain").value||auto,x=i=>left+i/(wave.sfreq*wave.window_s)*(w-left-4);
   g.strokeStyle="#12294a";g.fillStyle=color("muted");
   for(let s=0;s<=wave.window_s;s++){const p=x(s*wave.sfreq);g.beginPath();g.moveTo(p,0);g.lineTo(p,h-18);g.stroke();if(s%2===0&&s<wave.window_s)g.fillText(clock(wave.start_s+s),p,h-4)}
@@ -324,7 +332,41 @@ function drawWave(){const canvas=$("wave"),room=$("wavebox").clientHeight-14;
     row.forEach((v,k)=>{const y=Math.max(mid-1.5*rh,Math.min(mid+1.5*rh,mid-v/gain*rh));k?g.lineTo(x(k),y):g.moveTo(x(k),y)});g.stroke()});
   const bar=50/gain*rh;if(bar<h-30){g.strokeStyle="#ffb02e";g.fillStyle="#ffb02e";g.lineWidth=2;g.beginPath();g.moveTo(w-10,h-22-bar);g.lineTo(w-10,h-22);g.stroke();
     g.fillStyle="#020a1acc";g.fillRect(w-60,h-38,46,15);g.fillStyle="#ffb02e";g.fillText("50 µV",w-54,h-26)}
+  cursor=null;$("hair").hidden=true;drawField();
   $("wavepos").textContent=`${clock(wave.start_s)}–${clock(wave.start_s+wave.window_s)}`}
+// ---- scalp map under the mouse ----
+// As in EEGFlow: a moment in the waveform shows its voltage map at once. It is computed here.
+const WAVE_LEFT=78,MAP_N=84,MIN_LEADS=8,VOLT=["#2166ac","#67a9cf","#d1e5f0","#f7f7f7","#fddbc7","#ef8a62","#b2182b"].map(h=>[1,3,5].map(k=>parseInt(h.slice(k,k+2),16)));
+let cursor=null,field=null,fieldKey="",tick=0;
+const kernel=r2=>r2>0?r2*Math.log(r2):0;
+// Thin-plate spline through the leads; the inverse is built once per lead set.
+function spline(leads){const spots=leads.map(i=>state.channels[i]),n=spots.length,m=n+3,a=Array.from({length:m},()=>new Float64Array(2*m));
+  spots.forEach((c,i)=>{spots.forEach((d,j)=>{a[i][j]=kernel((c.x-d.x)**2+(c.y-d.y)**2)});a[i][i]+=.002;[1,c.x,c.y].forEach((v,j)=>{a[i][n+j]=v;a[n+j][i]=v})});
+  for(let i=0;i<m;i++)a[i][m+i]=1;
+  for(let i=0;i<m;i++){let p=i;for(let r=i+1;r<m;r++)if(Math.abs(a[r][i])>Math.abs(a[p][i]))p=r;if(Math.abs(a[p][i])<1e-10)return null;[a[i],a[p]]=[a[p],a[i]];
+    const d=a[i][i];for(let j=i;j<2*m;j++)a[i][j]/=d;for(let r=0;r<m;r++)if(r!==i&&a[r][i]){const q=a[r][i];for(let j=i;j<2*m;j++)a[r][j]-=q*a[i][j]}}
+  const cells=[];for(let v=0;v<MAP_N;v++)for(let u=0;u<MAP_N;u++){const x=(u+.5)/MAP_N*2.2-1.1,y=1.1-(v+.5)/MAP_N*2.2;if(x*x+y*y>1.17)continue;
+    const row=new Float64Array(m);spots.forEach((c,j)=>{row[j]=kernel((x-c.x)**2+(y-c.y)**2)});row[n]=1;row[n+1]=x;row[n+2]=y;cells.push([4*(v*MAP_N+u),row])}
+  return{inverse:a.map(r=>r.slice(m,m+n)),cells,bitmap:Object.assign(document.createElement("canvas"),{width:MAP_N,height:MAP_N})}}
+function drawField(){const[g,w]=surface($("field")),enough=wave&&wave.map.leads.length>=MIN_LEADS;let live=false;
+  if(enough&&cursor!==null){const key=wave.map.leads.join()+state.session_id;if(key!==fieldKey){fieldKey=key;field=spline(wave.map.leads)}live=!!field}
+  $("map").classList.toggle("live",live);
+  if(!live){$("scale").textContent=!wave?"":enough?(matchMedia("(hover:none)").matches?"点一下波形，这里显示地形图":"鼠标移到波形上，这里显示地形图"):"有坐标的电极不足，不显示地形图";return}
+  const at=Math.min(wave.map.data[0].length-1,Math.round(cursor*wave.map.sfreq)),values=wave.map.data.map(r=>r[at]),top=Math.max(...values.map(Math.abs),1);
+  const c=field.inverse.map(r=>r.reduce((sum,v,j)=>sum+v*values[j],0)),img=new ImageData(MAP_N,MAP_N);
+  for(const[o,row]of field.cells){let v=0;for(let j=0;j<row.length;j++)v+=row[j]*c[j];const p=Math.max(0,Math.min(1,(v/top+1)/2))*(VOLT.length-1),k=Math.min(VOLT.length-2,Math.floor(p));
+    for(let j=0;j<3;j++)img.data[o+j]=VOLT[k][j]+(VOLT[k+1][j]-VOLT[k][j])*(p-k);img.data[o+3]=255}
+  field.bitmap.getContext("2d").putImageData(img,0,0);
+  const px=w/$("map").viewBox.baseVal.width;g.beginPath();g.arc(w/2,w/2,px,0,7);g.clip();g.imageSmoothingQuality="high";g.drawImage(field.bitmap,w/2-1.1*px,w/2-1.1*px,2.2*px,2.2*px);
+  const time=wave.start_s+cursor,b=document.createElement("b");b.textContent=`${clock(time)}.${Math.floor(time%1*10)}`;
+  $("scale").replaceChildren(b,`−${top.toFixed(0)}`,document.createElement("i"),`${top.toFixed(0)} µV`)}
+// The line over the waveform is its own element, so moving it does not redraw the traces.
+function point(e){if(!wave)return;const r=$("wave").getBoundingClientRect(),f=(e.clientX-r.left-WAVE_LEFT)/(r.width-WAVE_LEFT-4);
+  cursor=f<0||f>1?null:f*wave.window_s;const n=$("hair");n.hidden=cursor===null;n.style.left=$("wave").offsetLeft+e.clientX-r.left+"px";n.style.height=r.height-18+"px";
+  if(!tick)tick=requestAnimationFrame(()=>{tick=0;if(state)drawField()})}
+$("wave").onpointermove=point;$("wave").onpointerdown=point;
+$("wave").onpointerleave=e=>{if(e.pointerType==="touch")return;cursor=null;$("hair").hidden=true;if(state)drawField()};
+
 const page10=d=>{if(state){view=Math.max(0,view+d);loadWave()}};
 $("prev").onclick=()=>page10(-10);$("next").onclick=()=>page10(10);$("gain").onchange=drawWave;
 $("apply").onclick=()=>{const s=$("start").valueAsNumber,d=$("dur").valueAsNumber;
