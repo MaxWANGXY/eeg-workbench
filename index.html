@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>静息态脑电选段与报告工作台</title>
+<meta name="claude:search" content="静息态脑电选段与报告工作台：在头皮电极图上选电极看波形，一键生成一页 A4 定量脑电报告。深色界面，自带模拟信号示例。文件只在浏览器里计算，不上传。">
+<link rel="license" href="licenses.txt">
+<style>
+:root{color-scheme:dark;--bg:#020a1a;--panel:#06152a;--raised:#0c2140;--line:#1c3557;--ink:#e6eefa;--muted:#93a8c4;
+--accent:#1f5fd6;--link:#6cb2ff;--trace:#5aa9f5;--on:#52c41a;--bad:#ee5f55}
+*{box-sizing:border-box;margin:0}
+body{height:100vh;height:100dvh;display:grid;grid-template-rows:auto 1fr;background:var(--bg);color:var(--ink);
+font:14px/1.5 "PingFang SC","Microsoft YaHei","Noto Sans CJK SC","WenQuanYi Zen Hei",sans-serif}
+header{display:flex;align-items:center;gap:14px;padding:11px 20px;border-bottom:1px solid var(--line);min-width:0}
+h1{font-size:16px;font-weight:600;white-space:nowrap}
+#status{margin-left:auto;font-size:13px;color:var(--muted);text-align:right}
+main{display:grid;grid-template-columns:348px minmax(0,1fr);min-height:0}
+.side{display:grid;grid-template-rows:1fr auto;background:var(--panel);border-right:1px solid var(--line);min-height:0}
+.scroll{overflow:auto;padding:14px 16px;display:grid;gap:14px;align-content:start}
+.go{padding:14px 16px;border-top:1px solid var(--line)}
+#go{width:100%;padding:13px;font-size:18px;font-weight:600;border-radius:9px}
+.stage{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;gap:10px;padding:14px 18px;min-height:0;min-width:0}
+h2{font-size:14px;font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.gap{margin-top:9px}
+button,select,input{font:inherit;color:inherit;border:1px solid var(--line);border-radius:7px;padding:5px 11px;background:var(--raised)}
+button{cursor:pointer}button:hover:not(:disabled){border-color:var(--link)}
+button:disabled{opacity:.42;cursor:not-allowed}
+button.primary{background:var(--accent);border-color:#3b7bea;color:#fff}
+button.primary:hover:not(:disabled){background:#2a6ce6}
+button.small{padding:3px 9px;font-size:12.5px}
+:focus-visible{outline:2px solid var(--link);outline-offset:1px}
+input[type=number]{width:84px}#path{flex:1;min-width:120px}#bench{width:100%}
+.info{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.badge{color:#ffd98a}
+summary{cursor:pointer;color:var(--link);font-size:13px}
+.drop{display:block;border:1.5px dashed #37598a;border-radius:9px;padding:14px 10px;margin-top:8px;text-align:center;cursor:pointer;color:var(--muted);font-size:13px}
+.drop b{color:var(--ink);font-size:14px}
+.drop:hover,.drop:focus-within,body.over .drop{border-color:var(--link);background:var(--raised)}
+.drop input{position:absolute;opacity:0;width:1px;height:1px}
+#map{display:block;width:100%;aspect-ratio:1/1;margin-top:8px;border:1px solid var(--line);border-radius:10px;background:var(--bg);touch-action:pan-y;user-select:none;-webkit-user-select:none}
+#map .head{fill:none;stroke:#5d7da8;stroke-width:.014}
+#map g.e{cursor:pointer;outline:none}#map .dot{fill:#35527c}
+#map g.on .dot{fill:var(--on)}#map g.off .dot{fill:none}
+#map .cross{stroke:var(--bad);stroke-width:.026;stroke-linecap:round}
+#map text{fill:#7088a8;text-anchor:middle;pointer-events:none}#map g.on text{fill:var(--ink)}
+#map .hit{fill:transparent}#map g.e:hover .hit,#map g.e:focus-visible .hit{fill:rgba(108,178,255,.22)}
+#map .box{fill:rgba(103,199,255,.16);stroke:#67c7ff;stroke-width:.01}
+.presets{display:flex;flex-wrap:wrap;gap:5px}#cut{margin-left:auto}#cut[aria-pressed=true]{background:#6d2622;border-color:var(--bad)}
+.presets button[aria-pressed=true]{background:#163c78;border-color:var(--link)}
+.list{display:flex;flex-wrap:wrap;gap:5px;max-height:150px;overflow:auto;margin-top:8px}
+.list button{padding:2px 8px;font-size:12.5px}
+.list .on:not(.off){background:#1d4d16;border-color:var(--on)}.list .off{background:#3a4351;text-decoration:line-through}
+.chip[aria-pressed=true]{background:#163c78;border-color:var(--link)}
+canvas{display:block;width:100%}
+#timeline{height:42px;touch-action:none;cursor:grab}#timeline:active{cursor:grabbing}
+.wavebox{overflow:auto;border:1px solid var(--line);border-radius:10px;min-height:0;padding:6px 8px}
+#more{position:relative}#more>div{display:grid;gap:10px;position:absolute;right:0;bottom:30px;z-index:3;width:max-content;max-width:86vw;padding:12px 14px;background:var(--raised);border:1px solid #37598a;border-radius:10px;box-shadow:0 8px 30px #000a}
+.empty{grid-row:1/-1;display:grid;place-content:center;text-align:center;gap:6px;color:var(--muted)}.empty b{color:var(--ink);font-size:18px;font-weight:600}
+.msg{display:none;padding:8px 12px;border-radius:8px;font-size:13.5px;background:#4a1a18;color:#ffd9d5}
+.msg.show{display:flex;gap:10px;align-items:center;justify-content:space-between}.msg.note{background:#43340d;color:#ffe9b8}
+#sheet{width:min(900px,100vw);max-width:none;height:100vh;height:100dvh;max-height:none;margin:0 0 0 auto;padding:0;border:0;border-left:1px solid var(--line);background:var(--panel);color:var(--ink)}
+#sheet[open]{display:flex;flex-direction:column}
+#sheet::backdrop{background:#000a}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line)}
+.bar h2{font-size:16px;flex:1;white-space:nowrap}
+.prev{padding:7px 16px;border-bottom:1px solid var(--line);font-size:13px}.prev .row{margin-top:8px}
+.paper{flex:1;overflow:hidden;min-height:0;background:#e6ebf0}iframe{display:block;border:0;transform-origin:0 0}
+[hidden]{display:none!important}
+body.busy{cursor:progress}
+@media(max-width:900px){body{height:auto}main{grid-template-columns:minmax(0,1fr)}.side{border:0}.go{position:sticky;bottom:0;background:var(--panel);z-index:2}
+header{flex-wrap:wrap;gap:4px 14px}#status{margin:0;text-align:left}.stage{grid-template-rows:auto auto 460px auto}.stage.blank{grid-template-rows:200px}#map{max-width:420px;margin-inline:auto}}
+</style>
+</head>
+<body>
+<header><h1>静息态脑电选段与报告工作台</h1><p id="status" role="status"></p></header>
+<main>
+<aside class="side"><div class="scroll">
+  <section><p class="info" id="info"></p>
+    <details id="loader" open><summary id="loadword">载入静息态脑电</summary>
+    <label class="drop" id="drop"><input type="file" id="file" multiple>
+      <b>点击选择，或把文件拖进来</b><br>.edf .bdf .fif .set(+.fdt) .vhdr(+.eeg+.vmrk)，.mff 请打包为 .zip</label>
+    <form class="row gap" id="pathform"><input id="path" placeholder="或输入本机路径" title="例如 D:\eeg\rest.edf，也可以是 .mff 目录" aria-label="本机路径"><button>打开</button></form>
+    <div class="gap"><select id="bench" aria-label="内置算法验证基准"><option value="">内置算法验证基准（非真实患者数据）…</option></select></div></details>
+  </section>
+  <section id="leads" hidden>
+    <svg id="map" viewBox="-1.5 -1.5 3 3" role="group" aria-label="头皮电极图，上方为鼻侧。点电极选择要看的波形"></svg>
+    <div class="row gap"><div class="presets" id="presets"></div><button class="small" id="cut" aria-pressed="false">剔除坏导</button></div>
+    <div id="unplaced" hidden><p class="info gap">没有坐标的导联</p><div class="list" id="list"></div></div>
+    <div class="gap" id="cutrow" hidden><p class="info">点电极剔除或恢复，指标会重新计算。<br><span id="chaninfo"></span></p><div class="row gap"><button class="small" id="autochan">恢复自动判定</button><button class="small" id="allchan">全部启用</button></div></div>
+  </section>
+</div>
+<div class="go"><button class="primary" id="go" disabled>一键出报告</button></div>
+</aside>
+<section class="stage blank" id="stage">
+  <div class="empty" id="empty"><b>把静息态脑电文件拖到这里</b><span>载入后点“一键出报告”。</span></div>
+  <div id="top" hidden><canvas id="timeline" aria-label="全程时间条，蓝框是出报告用的一段，可拖动" title="蓝框是出报告用的一段，可拖动"></canvas></div>
+  <div id="notice"><div class="msg" id="msg" role="alert"><span></span><button hidden>找回上次编辑</button></div></div>
+  <div class="wavebox" id="wavebox" hidden><canvas id="wave" aria-label="多导联波形"></canvas></div>
+  <div class="row" id="tools" hidden><button id="prev" aria-label="向前 10 秒">◀ 10 s</button><button id="next" aria-label="向后 10 秒">10 s ▶</button>
+    <span class="info" id="wavepos" style="flex:1"></span>
+    <details id="more"><summary>更多设置</summary><div>
+      <div class="row">推荐段 <span class="row" id="chips"></span></div>
+      <div class="row"><label>起点 <input type="number" id="start" min="0" step="1"> s</label><label>时长 <input type="number" id="dur" min="8" step="4"> s</label><button id="apply">应用</button></div>
+      <div class="row"><label>灵敏度 <select id="gain"><option value="0">自动</option><option>25</option><option>50</option><option>100</option><option>200</option></select> µV/行</label>
+        <label>工频陷波 <select id="notch"><option value="50">50 Hz</option><option value="60">60 Hz</option><option value="">关闭</option></select></label></div></div></details></div>
+</section>
+</main>
+<dialog id="sheet" aria-label="评估报告">
+  <div class="bar"><h2>评估报告</h2><button class="primary" id="print" disabled>打印 / 导出 PDF</button><button id="close">关闭</button></div>
+  <details class="prev" id="compare"><summary>附页与对比</summary>
+    <div class="row"><label><input type="checkbox" id="appendix"> 同时打印附页</label></div>
+    <div class="row"><button id="keep">把当前分析段设为“上次”</button><span class="info" id="basehint">先载入上次的记录设好，再载入本次记录。</span></div>
+    <div class="row" id="base" hidden><span class="info" id="baseinfo"></span>
+      <button class="primary" id="same">确认是同一患者，开始对比</button><button id="drop-base">取消对比</button></div></details>
+  <div class="msg" id="msg2" role="alert"><span></span><button hidden>找回上次编辑</button></div>
+  <div class="paper"><iframe id="frame" title="A4 报告预览"></iframe></div>
+</dialog>
+<script src="web.js"></script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const color=name=>getComputedStyle(document.documentElement).getPropertyValue("--"+name);
+// state: last server answer. excluded: leads out of the analysis. shown: leads on screen (null = standard set).
+let state=null,excluded=null,shown=null,visible=new Set(),mode="view",view=0,wave=null,ticket=0,waveTicket=0,drag=null;
+// The report is built on request. fresh says the page in the frame still matches the settings.
+let fresh=false,meta={},draft=null,lostNotes=null,base=null,cutTimer=0;
+
+function say(text,note=false,restore=false){for(const id of["msg","msg2"]){const m=$(id);m.firstElementChild.textContent=text||"";
+  m.classList.toggle("show",!!text);m.classList.toggle("note",note);m.lastElementChild.hidden=!restore}}
+async function call(url,body){
+  const form=body instanceof FormData;
+  let r;
+  try{r=await fetch(url,{method:"POST",body:form?body:JSON.stringify(body),headers:form?{}:{"Content-Type":"application/json"}})}
+  catch(e){throw Error("无法连接本机服务，请确认工作台仍在运行。")}
+  if(!r.ok){let d={};try{d=await r.json()}catch(e){}
+    const error=Error(typeof d.detail==="string"?d.detail:"请求未能完成，请检查输入。");error.data=d;throw error}
+  return r}
+function busy(on,text){document.body.classList.toggle("busy",on);$("status").textContent=text||"";
+  $("go").disabled=on||!(state&&state.analysis);$("print").disabled=on||!fresh}
+const params=()=>({session_id:state.session_id,start_s:state.analysis?state.analysis.start_s:null,
+  duration_s:state.analysis?state.analysis.duration_s:null,excluded,notch_hz:$("notch").value?+$("notch").value:null});
+
+async function load(url,body){
+  const mine=++ticket;clearTimeout(cutTimer);busy(true,"正在载入与分析…");say("");
+  try{const data=await(await call(url,body)).json();if(mine!==ticket)return;
+    // A new recording is a new patient: nothing typed for the last one may carry over.
+    $("frame").srcdoc="";fresh=false;meta={};draft=null;lostNotes=null;if(base)base.confirmed=false;excluded=null;shown=null;setMode("view");$("notch").value="50";
+    $("loader").open=false;$("loadword").textContent="换一份记录";
+    accept(data);say(data.error||"");busy(false)}
+  catch(e){if(mine===ticket){if(state)excluded=state.channels.filter(c=>c.excluded).map(c=>c.index);
+    say(e.message+(state?" 仍显示上一份记录。":""));busy(false);if(state)paint()}}}
+function accept(data){state=data;
+  const a=data.analysis;
+  excluded=data.channels.filter(c=>c.excluded).map(c=>c.index);
+  $("stage").classList.remove("blank");$("empty").hidden=true;for(const id of["leads","top","wavebox","tools"])$(id).hidden=false;
+  $("info").replaceChildren(`${data.name} · ${clock(data.duration_s)}`);$("info").title=`${+data.sfreq.toFixed(2)} Hz · ${data.channels.length} 导`;
+  if(data.badge){const b=document.createElement("div");b.className="badge";b.textContent=data.badge;$("info").append(b)}
+  if(a){$("start").value=+a.start_s.toFixed(2);$("dur").value=+a.duration_s.toFixed(2);view=a.start_s}
+  chips();buildMap();timeline();loadWave()}
+async function analyze(change){
+  if(!state)return;
+  const mine=++ticket,request={...params(),...change};clearTimeout(cutTimer);
+  holdPage();busy(true,"正在分析…");say("");
+  try{const data=await(await call("/api/analyze",request)).json();if(mine!==ticket)return;
+    accept(data);busy(false)}
+  catch(e){if(mine!==ticket)return;
+    if(e.data&&e.data.channels)accept(e.data);
+    else{excluded=state.channels.filter(c=>c.excluded).map(c=>c.index);$("notch").value=state.notch_hz||"";paint()}
+    say(e.message);busy(false)}}
+
+// ---- report ----
+// Settings changed: keep what was typed, and make sure the old page cannot be printed.
+function holdPage(){if(!fresh)return;meta=readMeta();if(edited())lostNotes=readNotes();fresh=false}
+async function report(notes=null){
+  const mine=++ticket;fresh=false;busy(true,"正在生成报告…");showBase();
+  try{const html=await(await call("/api/report-html",{...params(),meta,notes,previous_id:comparing()?base.baseline_id:null})).text();
+    if(mine!==ticket)return false;
+    await new Promise(done=>{$("frame").onload=done;$("frame").srcdoc=html});
+    if(mine!==ticket)return false;
+    if(page())$("frame").contentWindow.addEventListener("keydown",e=>{hotkey(e);if(e.key==="Escape")$("sheet").close()});
+    withAppendix();if(!notes)draft=readNotes().join("\n");
+    fresh=true;busy(false);return true}
+  catch(e){if(mine===ticket){$("frame").srcdoc="";say(e.message);busy(false)}return false}}
+async function openReport(){if($("go").disabled)return;
+  if(!$("sheet").open)$("sheet").showModal();
+  fit();
+  showBase();if(fresh)return;
+  say("");$("frame").srcdoc="";
+  if(await report()&&lostNotes)say("分析条件已改变，小结已按新结果重新生成。",true,true)}
+$("go").onclick=openReport;$("close").onclick=()=>$("sheet").close();
+// Comparing needs an explicit yes after every new recording: it may be another patient.
+const sameSegment=()=>base&&state.analysis&&base.session===state.session_id&&base.start_s===state.analysis.start_s&&base.duration_s===state.analysis.duration_s;
+const comparing=()=>!!(base&&base.confirmed&&!sameSegment());
+function showBase(){$("base").hidden=!base;$("basehint").hidden=!!base;if(!base)return;$("compare").open=true;
+  $("baseinfo").textContent=`上次：${base.exam_date||"日期未填写"} · ${base.name} · ${clock(base.start_s)}–${clock(base.start_s+base.duration_s)}`+
+    (comparing()?" · 对比中":sameSegment()?" · 请载入本次记录，或在本记录中另选一段":" · 尚未对比");
+  $("same").hidden=base.confirmed}
+async function redraw(){holdPage();say("");if(await report()&&lostNotes)say("对比条件已改变，小结已重新生成。",true,true)}
+$("keep").onclick=async()=>{if(!fresh)return;const now=readMeta();
+  try{const kept=await(await call("/api/baseline",{...params(),exam_date:now.exam_date||""})).json();
+    base={...kept,meta:now,session:state.session_id,confirmed:true};await redraw()}catch(e){say(e.message)}};
+$("same").onclick=()=>{if(!fresh)return;holdPage();base.confirmed=true;
+  for(const k of["patient","ward","context"])if(!meta[k])meta[k]=base.meta[k]||"";redraw()};
+$("drop-base").onclick=()=>{base=null;redraw()};
+// The A4 page is laid out at full width and scaled down to fit a narrow screen.
+function fit(){const box=$("frame").parentNode,w=box.clientWidth,k=Math.min(1,w/830);if(!w)return;
+  Object.assign($("frame").style,{width:w/k+"px",height:box.clientHeight/k+"px",transform:`scale(${k})`})}
+new ResizeObserver(fit).observe($("frame").parentNode);
+const page=()=>$("frame").contentDocument;
+const withAppendix=()=>{if(page()&&page().body)page().body.classList.toggle("with-appendix",$("appendix").checked)};
+$("appendix").onchange=withAppendix;
+function readMeta(){const out={};if(page())page().querySelectorAll("[data-meta]").forEach(n=>out[n.dataset.meta]=n.textContent.trim());return out}
+function readNotes(){const n=page()&&page().querySelector("[data-notes]");return n?n.innerText.split("\n").map(t=>t.trim()).filter(Boolean):[]}
+const edited=()=>readNotes().length>0&&readNotes().join("\n")!==draft;
+$("msg2").lastElementChild.onclick=async()=>{const notes=lostNotes;meta=readMeta();lostNotes=null;
+  if(await report(notes))say("已找回上次编辑。其中的数值来自改变前的分析条件，请逐项核对。",true)};
+$("print").onclick=()=>{const f=$("frame").contentWindow;
+  if(page().body.dataset.overflow!=="none"){say("报告文字超出单页范围，请先精简小结或患者信息，再打印。");return}
+  f.focus();f.print()};
+// Ctrl/Cmd+P must print the A4 page, not the workbench around it.
+const hotkey=e=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==="p"){e.preventDefault();
+  if(!$("sheet").open)openReport();else if(!$("print").disabled)$("print").click()}};
+window.addEventListener("keydown",hotkey);
+
+// ---- electrode map ----
+// Interaction and head outline follow EEGFlow's electrode selector.
+const NS="http://www.w3.org/2000/svg";
+const EAR_X=[.497,.510,.518,.5299,.5419,.54,.547,.532,.510,.489],EAR_Y=[.0555,.0775,.0783,.0746,.0555,-.0055,-.0932,-.1313,-.1384,-.1199];
+const svg=(tag,attrs,...kids)=>{const n=document.createElementNS(NS,tag);for(const k in attrs)n.setAttribute(k,attrs[k]);n.append(...kids);return n};
+const placed=()=>state.channels.filter(c=>c.x!==null);
+const PRESETS=[["标准",null],["全部",()=>true],["左侧",c=>c.x<-.06],["右侧",c=>c.x>.06]];
+let focusIndex=null,box=null;
+function setMode(next){mode=next;$("cut").setAttribute("aria-pressed",mode==="cut");$("cut").textContent=mode==="cut"?"完成":"剔除坏导";$("cutrow").hidden=mode!=="cut"}
+$("cut").onclick=()=>setMode(mode==="cut"?"view":"cut");
+function buildMap(){const map=$("map"),spots=placed(),dense=spots.length>40,had=map.contains(document.activeElement);
+  const nose=.2094,rim=Math.sqrt(1-nose*nose),ear=side=>EAR_X.map((x,i)=>`${side*x*2},${-EAR_Y[i]*2}`).join(" ");
+  map.replaceChildren(svg("circle",{class:"head",r:1}),svg("polyline",{class:"head",points:`${-nose},${-rim} 0,-1.15 ${nose},${-rim}`}),
+    svg("polyline",{class:"head",points:ear(1)}),svg("polyline",{class:"head",points:ear(-1)}));
+  const r=dense?.032:.042,reach=Math.min(1.5,Math.max(1.22,...spots.map(c=>Math.max(Math.abs(c.x),Math.abs(c.y))+.12)));
+  map.setAttribute("viewBox",`${-reach} ${-reach} ${2*reach} ${2*reach}`);
+  for(const c of spots){const x=Math.max(-1.42,Math.min(1.42,c.x)),y=-Math.max(-1.42,Math.min(1.42,c.y));
+    const g=svg("g",{class:"e",role:"button","data-i":c.index,transform:`translate(${x} ${y})`},svg("circle",{class:"hit",r:dense?.07:.14}),svg("circle",{class:"dot",r}));
+    const k=r*.95;g.append(svg("path",{class:"cross",d:`M${-k} ${-k}L${k} ${k}M${k} ${-k}L${-k} ${k}`}),svg("title",{}));
+    if(!dense)g.append(svg("text",{y:.14,"font-size":.085},c.label.replace(/\(.*/,"")));
+    map.append(g)}
+  map.style.display=spots.length?"":"none";
+  if(!spots.some(c=>c.index===focusIndex))focusIndex=spots.length?spots[0].index:null;
+  $("presets").replaceChildren(...PRESETS.filter(([,f])=>f===null?state.channels.some(c=>c.site):spots.some(f)).map(([name,f])=>{const b=document.createElement("button");b.className="small";b.textContent=name;b.rule=f;
+    b.onclick=()=>show(f&&(name==="全部"?state.channels:spots).filter(c=>f(c)&&!excluded.includes(c.index)).map(c=>c.index));return b}));
+  const loose=state.channels.filter(c=>c.x===null);$("unplaced").hidden=!loose.length;
+  $("list").replaceChildren(...loose.map(c=>{const b=document.createElement("button");b.textContent=c.label;b.dataset.i=c.index;b.onclick=()=>pick(c.index);return b}));
+  paint();if(had)focusOn(focusIndex)}
+function paint(){const out=new Set(excluded);
+  for(const n of[...$("map").querySelectorAll("g.e"),...$("list").children]){const i=+n.dataset.i,c=state.channels[i],off=out.has(i),on=visible.has(i);
+    n.classList.toggle("off",off);n.classList.toggle("on",on);n.setAttribute("aria-pressed",on);
+    const word=c.label+(c.site&&c.label.replace(/\(.*/,"")!==c.site?`（≈${c.site}）`:"")+(off?`，已剔除：${c.reason||"人工剔除"}`:"")+(on?"，正在看":"");
+    n.setAttribute("aria-label",word);const t=n.querySelector("title");if(t){t.textContent=word;n.querySelector(".cross").style.display=off?"":"none";n.setAttribute("tabindex",i===focusIndex?0:-1)}else n.title=word}
+  for(const b of $("presets").children){const want=b.rule&&state.channels.filter(c=>(c.x!==null||b.textContent==="全部")&&b.rule(c)&&!out.has(c.index)).map(c=>c.index);
+    b.setAttribute("aria-pressed",shown===null?!b.rule:!!want&&want.length===shown.length&&want.every(i=>visible.has(i)))}
+  $("chaninfo").textContent=`${state.channels.length-excluded.length}/${state.channels.length} 导参与计算`}
+function show(list){if(list&&!list.length){say("请至少保留一个要看的导联。",true);return}say("");
+  shown=list;if(list){visible=new Set(list);paint()}loadWave()}
+function pick(i){
+  if(mode==="view"){const next=new Set(visible);next.has(i)?next.delete(i):next.add(i);show([...next]);return}
+  // Several quick clicks become one analysis; the map answers at once.
+  excluded=excluded.includes(i)?excluded.filter(k=>k!==i):[...excluded,i];
+  holdPage();ticket++;busy(true,"正在更新…");paint();clearTimeout(cutTimer);cutTimer=setTimeout(()=>analyze({}),600)}
+function focusOn(i){focusIndex=i;paint();const n=$("map").querySelector(`[data-i="${i}"]`);if(n)n.focus()}
+const spot=e=>{const p=$("map").createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform($("map").getScreenCTM().inverse())};
+// A mouse drag selects an area; on a touch screen the same gesture scrolls the page.
+$("map").onpointerdown=e=>{if(e.button)return;const g=e.target.closest("g.e");box={from:spot(e),hit:g?+g.dataset.i:null,add:e.shiftKey,node:null,mouse:e.pointerType!=="touch"}};
+$("map").onpointermove=e=>{if(!box||!box.mouse||mode!=="view")return;const p=spot(e);
+  if(!box.node){if(Math.hypot(p.x-box.from.x,p.y-box.from.y)<.07)return;box.node=svg("rect",{class:"box"});$("map").append(box.node);$("map").setPointerCapture(e.pointerId)}
+  box.to=p;const a={x:Math.min(p.x,box.from.x),y:Math.min(p.y,box.from.y),width:Math.abs(p.x-box.from.x),height:Math.abs(p.y-box.from.y)};for(const k in a)box.node.setAttribute(k,a[k])};
+$("map").onpointerup=()=>{if(!box)return;const b=box;box=null;
+  if(!b.node){if(b.hit!==null){focusIndex=b.hit;pick(b.hit)}return}
+  b.node.remove();const inside=(v,p,q)=>v>=Math.min(p,q)&&v<=Math.max(p,q);
+  const found=placed().filter(c=>inside(c.x,b.from.x,b.to.x)&&inside(-c.y,b.from.y,b.to.y)&&!excluded.includes(c.index)).map(c=>c.index);
+  if(found.length)show(b.add?[...new Set([...visible,...found])]:found)};
+$("map").onpointercancel=()=>{if(box&&box.node)box.node.remove();box=null};
+$("map").onkeydown=e=>{const g=e.target.closest("g.e");if(!g)return;const i=+g.dataset.i,order=placed().map(c=>c.index);
+  if(e.key==="Enter"||e.key===" "){e.preventDefault();pick(i);return}
+  const step={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key],at=order.indexOf(i);
+  const to=e.key==="Home"?0:e.key==="End"?order.length-1:step?(at+step+order.length)%order.length:null;
+  if(to!==null){e.preventDefault();focusOn(order[to])}};
+
+// ---- segment and waveform ----
+const clock=s=>`${String(Math.floor(s/60)).padStart(2,"0")}:${String(Math.floor(s%60)).padStart(2,"0")}`;
+function chips(){$("chips").replaceChildren(...state.recommendations.map(r=>{const b=document.createElement("button");b.className="chip";
+  b.textContent=`${clock(r.start_s)}–${clock(r.start_s+r.duration_s)}`;
+  b.setAttribute("aria-pressed",state.analysis&&Math.abs(state.analysis.start_s-r.start_s)<.01&&Math.abs(state.analysis.duration_s-r.duration_s)<.01);
+  b.onclick=()=>analyze({start_s:r.start_s,duration_s:r.duration_s});return b}))}
+function surface(c){const r=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;c.width=w*r;c.height=h*r;const g=c.getContext("2d");g.scale(r,r);g.font='12px "PingFang SC","Microsoft YaHei",sans-serif';return[g,w,h]}
+function timeline(){if(!state)return;const[g,w,h]=surface($("timeline")),x=s=>s/state.duration_s*w,top=6,bar=16;
+  g.fillStyle="#0c2140";g.fillRect(0,top,w,bar);
+  const step=[10,30,60,300,600,1800,3600].find(s=>x(s)>=56)||7200;g.fillStyle=color("muted");
+  for(let s=0;s<state.duration_s;s+=step)g.fillText(clock(s),Math.min(x(s),w-34),h-4);
+  const a=state.analysis;if(a){const s=drag?drag.start:a.start_s;g.fillStyle="rgba(108,178,255,.24)";g.fillRect(x(s),2,x(a.duration_s),bar+8);
+    g.strokeStyle="#6cb2ff";g.lineWidth=2.5;g.strokeRect(x(s)+1,2,Math.max(2,x(a.duration_s)-2),bar+8)}
+  g.strokeStyle="#fff";g.lineWidth=1;g.beginPath();g.moveTo(x(view),0);g.lineTo(x(view),h-14);g.stroke()}
+const at=e=>{const r=$("timeline").getBoundingClientRect();return(e.clientX-r.left)/r.width*state.duration_s};
+$("timeline").onpointerdown=e=>{const a=state&&state.analysis;if(!a)return;const t=at(e),inside=t>=a.start_s&&t<=a.start_s+a.duration_s;
+  drag={offset:inside?t-a.start_s:a.duration_s/2,start:a.start_s};$("timeline").setPointerCapture(e.pointerId);move(e)};
+function move(e){const a=state.analysis,max=Math.max(0,state.duration_s-a.duration_s);
+  drag.start=Math.min(max,Math.max(0,Math.round(at(e)-drag.offset)));$("start").value=drag.start;timeline()}
+$("timeline").onpointermove=e=>{if(drag)move(e)};
+$("timeline").onpointercancel=()=>{drag=null;timeline()};
+$("timeline").onpointerup=()=>{if(!drag)return;const s=drag.start;drag=null;if(s!==state.analysis.start_s)analyze({start_s:s});else timeline()};
+async function loadWave(){const mine=++waveTicket;
+  if(!state.analysis&&!state.channels.some(c=>!excluded.includes(c.index))){wave=null;visible=new Set(shown||[]);paint();drawWave();return}
+  try{const w=await(await call("/api/waveform",{...params(),start_s:view,show:shown})).json();
+    if(mine===waveTicket){wave=w;view=w.start_s;visible=new Set(w.shown);paint();drawWave();timeline()}}catch(e){if(mine===waveTicket)say(e.message)}}
+function drawWave(){const canvas=$("wave"),room=$("wavebox").clientHeight-14;
+  // Many leads scroll instead of being squeezed; a few are not blown up to fill the page.
+  canvas.style.height=Math.min(Math.max(room,wave?wave.data.length*19+22:0),wave?wave.data.length*96+22:room)+"px";const[g,w,h]=surface(canvas);if(!wave){$("wavepos").textContent="";return}
+  const left=78,rows=wave.data.length,rh=(h-22)/rows,sorted=wave.data.map(r=>Math.max(...r)-Math.min(...r)).sort((a,b)=>a-b);
+  const auto=[25,50,100,200,400].find(v=>v>=.6*sorted[Math.floor(rows*.75)])||800,gain=+$("gain").value||auto,x=i=>left+i/(wave.sfreq*wave.window_s)*(w-left-4);
+  g.strokeStyle="#12294a";g.fillStyle=color("muted");
+  for(let s=0;s<=wave.window_s;s++){const p=x(s*wave.sfreq);g.beginPath();g.moveTo(p,0);g.lineTo(p,h-18);g.stroke();if(s%2===0&&s<wave.window_s)g.fillText(clock(wave.start_s+s),p,h-4)}
+  g.lineWidth=.9;
+  wave.data.forEach((row,i)=>{const mid=(i+.5)*rh;const off=excluded.includes(wave.shown[i])&&shown!==null;g.fillStyle=off?color("bad"):color("ink");g.fillText((off?"× ":"")+wave.labels[i],2,mid+4);g.strokeStyle=off?"#a8605b":color("trace");g.beginPath();
+    row.forEach((v,k)=>{const y=Math.max(mid-1.5*rh,Math.min(mid+1.5*rh,mid-v/gain*rh));k?g.lineTo(x(k),y):g.moveTo(x(k),y)});g.stroke()});
+  const bar=50/gain*rh;if(bar<h-30){g.strokeStyle="#ffb02e";g.fillStyle="#ffb02e";g.lineWidth=2;g.beginPath();g.moveTo(w-10,h-22-bar);g.lineTo(w-10,h-22);g.stroke();
+    g.fillStyle="#020a1acc";g.fillRect(w-60,h-38,46,15);g.fillStyle="#ffb02e";g.fillText("50 µV",w-54,h-26)}
+  $("wavepos").textContent=`${clock(wave.start_s)}–${clock(wave.start_s+wave.window_s)}`}
+const page10=d=>{if(state){view=Math.max(0,view+d);loadWave()}};
+$("prev").onclick=()=>page10(-10);$("next").onclick=()=>page10(10);$("gain").onchange=drawWave;
+$("apply").onclick=()=>{const s=$("start").valueAsNumber,d=$("dur").valueAsNumber;
+  if(!(s>=0&&d>=8)){say("起点需 ≥ 0 s，时长需 ≥ 8 s。");return}
+  if(s+8>state.duration_s){say("分析段超出记录范围。");return}analyze({start_s:s,duration_s:d})};
+for(const id of["start","dur"])$(id).onkeydown=e=>{if(e.key==="Enter")$("apply").click()};
+$("notch").onchange=()=>analyze({notch_hz:$("notch").value?+$("notch").value:null});
+$("autochan").onclick=()=>analyze({excluded:null});
+$("allchan").onclick=()=>analyze({excluded:[]});
+function upload(files){if(!files.length)return;const f=new FormData();for(const x of files)f.append("files",x,x.name);load("/api/upload",f)}
+$("file").onchange=e=>{upload([...e.target.files]);e.target.value=""};
+// Files may be dropped anywhere on the page.
+for(const t of["dragover","dragleave","drop"])window.addEventListener(t,e=>{e.preventDefault();document.body.classList.toggle("over",t==="dragover");
+  if(t==="drop"){const dir=[...e.dataTransfer.items].some(i=>{const n=i.webkitGetAsEntry&&i.webkitGetAsEntry();return n&&n.isDirectory});
+    dir?say("浏览器不能直接上传目录。请把 .mff 压缩为 .zip，或在左侧输入本机路径。"):upload([...e.dataTransfer.files])}});
+$("pathform").onsubmit=e=>{e.preventDefault();if($("path").value.trim())load("/api/open-path",{path:$("path").value})};
+$("bench").onchange=e=>{if(e.target.value)load("/api/load-benchmark",{benchmark_id:e.target.value});e.target.value=""};
+new ResizeObserver(()=>{if(state){timeline();drawWave()}}).observe($("stage"));
+setMode("view");
+fetch("/api/config").then(r=>r.json()).then(c=>{for(const b of c.benchmarks)$("bench").add(new Option(b.label,b.id));
+  $("pathform").hidden=!c.local_paths;
+  if(c.initial_session)load("/api/analyze",{session_id:c.initial_session})});
+</script>
+</body>
+</html>
